@@ -1,0 +1,27 @@
+apiVersion: agentos/v1
+kind: Agent
+metadata:
+  name: upper
+  version: "1.0.0"
+  description: "Converts text to uppercase"
+spec:
+  capabilities:
+    - name: uppercase
+      description: "Convert input text to uppercase"
+      input_schema:
+        type: object
+        properties:
+          text: { type: string }
+        required: [text]
+      output_schema:
+        type: object
+        properties:
+          text: { type: string }
+  resources:
+    cpu: "0.25"
+    memory: "128Mi"
+  secrets: []
+  image: "agentos-upper:1.0.0"
+  healthcheck:
+    interval_seconds: 10
+    timeout_seconds: 5

@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AgentOS — Dev Portal</title>
+  <style>
+    :root {
+      --bg: #0f1419; --surface: #1a2332; --border: #2d3a4f;
+      --text: #e7ecf3; --muted: #8b9cb3; --accent: #3b82f6;
+      --accent-hover: #2563eb; --ok: #22c55e; --err: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body { font-family: "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--text); margin: 0; line-height: 1.5; }
+    header { padding: 1rem 1.5rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: var(--surface); }
+    header h1 { margin: 0; font-size: 1.25rem; }
+    header span { color: var(--muted); font-size: 0.875rem; }
+    .status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); margin-right: 6px; }
+    .status-dot.ok { background: var(--ok); }
+    main { max-width: 960px; margin: 0 auto; padding: 1.5rem; }
+    nav { display: flex; gap: 0.5rem; margin-bottom: 1.5rem; flex-wrap: wrap; }
+    nav button { background: transparent; border: 1px solid var(--border); color: var(--text); padding: 0.5rem 1rem; border-radius: 6px; cursor: pointer; font-size: 0.875rem; }
+    nav button.active, nav button:hover { background: var(--accent); border-color: var(--accent); }
+    section { display: none; } section.active { display: block; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 1.25rem; margin-bottom: 1rem; }
+    .card h2 { margin: 0 0 1rem; font-size: 1rem; }
+    label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 0.25rem; }
+    input, select, textarea { width: 100%; background: var(--bg); border: 1px solid var(--border); color: var(--text); padding: 0.5rem 0.75rem; border-radius: 6px; font-size: 0.875rem; margin-bottom: 0.75rem; }
+    textarea { font-family: ui-monospace, monospace; min-height: 140px; }
+    button.primary { background: var(--accent); color: white; border: none; padding: 0.6rem 1.2rem; border-radius: 6px; cursor: pointer; }
+    button.danger { background: transparent; border: 1px solid var(--err); color: var(--err); padding: 0.35rem 0.75rem; border-radius: 6px; cursor: pointer; font-size: 0.8rem; }
+    pre { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 1rem; overflow: auto; font-size: 0.8rem; max-height: 320px; }
+    .hint { font-size: 0.8rem; color: var(--muted); margin-bottom: 1rem; padding: 0.75rem; background: var(--bg); border-radius: 6px; border-left: 3px solid var(--accent); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+    th, td { text-align: left; padding: 0.5rem; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+    .dropzone { border: 2px dashed var(--border); border-radius: 8px; padding: 2rem; text-align: center; color: var(--muted); margin-bottom: 0.75rem; }
+    .dropzone.dragover { border-color: var(--accent); background: rgba(59,130,246,0.08); }
+    .tag { display: inline-block; background: var(--bg); border: 1px solid var(--border); padding: 0.15rem 0.5rem; border-radius: 4px; font-size: 0.75rem; margin: 0.1rem; }
+    code { font-family: ui-monospace, monospace; font-size: 0.85em; }
+    @media (max-width: 600px) { .grid2 { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>AgentOS Dev Portal</h1>
+    <span><span class="status-dot" id="healthDot"></span><span id="healthText">checking…</span></span>
+  </header>
+  <main>
+    <nav>
+      <button class="active" data-tab="apps">Apps</button>
+      <button data-tab="instances">Instances</button>
+      <button data-tab="test">Test API</button>
+      <button data-tab="lifecycle">Lifecycle</button>
+    </nav>
+
+    <section id="tab-apps" class="active">
+      <div class="card">
+        <h2>Upload app zip</h2>
+        <p class="hint">Zip must include <code>app.yaml</code> at root or inside one folder. Then manually spawn an instance.</p>
+        <div class="dropzone" id="dropzone">
+          <p>Drag &amp; drop <strong>.zip</strong> or choose file</p>
+          <input type="file" id="zipFile" accept=".zip,application/zip" />
+        </div>
+        <button class="primary" onclick="uploadZip()">Upload &amp; register</button>
+        <pre id="uploadResult">—</pre>
+      </div>
+      <div class="card">
+        <h2>Registered apps</h2>
+        <button class="primary" onclick="refreshApps()" style="margin-bottom:1rem">Refresh</button>
+        <div id="appsTable">Loading…</div>
+      </div>
+    </section>
+
+    <section id="tab-instances">
+      <div class="card">
+        <h2>Spawn instance (manual)</h2>
+        <p class="hint">Instances are never auto-created. Pick an app and label (prod, demo, …).</p>
+        <div class="grid2">
+          <div><label>App</label><select id="spawnApp"></select></div>
+          <div><label>Instance label</label><input id="spawnLabel" value="demo" /></div>
+        </div>
+        <button class="primary" onclick="spawnInstance()">Spawn instance</button>
+        <pre id="spawnResult">—</pre>
+      </div>
+      <div class="card">
+        <h2>Running instances</h2>
+        <button class="primary" onclick="refreshInstances()" style="margin-bottom:1rem">Refresh</button>
+        <div id="instancesTable">Loading…</div>
+      </div>
+    </section>
+
+    <section id="tab-test">
+      <div class="card">
+        <h2>Call app gateway</h2>
+        <div class="grid2">
+          <div><label>Instance</label><select id="gatewayInstance" onchange="refreshGatewayRoutes()"></select></div>
+          <div><label>Route</label><select id="gatewayRoute"></select></div>
+        </div>
+        <label>Payload (JSON)</label>
+        <textarea id="gatewayPayload">{"text": "hello"}</textarea>
+        <button class="primary" onclick="callGateway()">Send</button>
+        <pre id="gatewayResult">—</pre>
+      </div>
+    </section>
+
+    <section id="tab-lifecycle">
+      <div class="card">
+        <h2>App lifecycle flow</h2>
+        <ol style="font-size:0.875rem;color:var(--muted);line-height:1.9">
+          <li><strong>Upload zip</strong> → <code>PackagingService</code> extracts, finds <code>app.yaml</code>, validates, stores bundle → <strong>AppDefinition</strong> in registry (no instances, no running code)</li>
+          <li><strong>Spawn instance</strong> (manual) → <code>InstanceManager</code> creates <strong>AppInstance</strong>, loads handlers into <code>LocalDispatcher</code>, registers gateway routes, starts replicas at <code>scaling.initial</code> via <code>ResourceLifecycle</code></li>
+          <li><strong>HTTP request</strong> → <code>Gateway</code> → load balancer picks replica → <code>LocalDispatcher</code> runs orchestrator handler</li>
+          <li><strong>ctx.call()</strong> → same dispatcher routes to services/tools within the same instance (never crosses instances)</li>
+          <li><strong>ResourceAllocator</strong> (optional <code>POST /allocator/reconcile</code>) adjusts replica counts per service within min/max</li>
+          <li><strong>Stop instance</strong> → drains replicas, unloads handlers, deletes instance records</li>
+        </ol>
+        <p class="hint">Upload ≠ deploy. Only spawning creates a runnable instance.</p>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const API = window.location.origin;
+    let appsCache = [], instancesCache = [];
+
+    document.querySelectorAll("nav button").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll("nav button").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll("section").forEach(s => s.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+        const t = btn.dataset.tab;
+        if (t === "apps") refreshApps();
+        if (t === "instances") { refreshApps(); refreshInstances(); }
+        if (t === "test") { refreshInstances(); refreshGatewayRoutes(); }
+      };
+    });
+
+    const dropzone = document.getElementById("dropzone");
+    const zipInput = document.getElementById("zipFile");
+    dropzone.addEventListener("dragover", e => { e.preventDefault(); dropzone.classList.add("dragover"); });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+    dropzone.addEventListener("drop", e => { e.preventDefault(); dropzone.classList.remove("dragover"); if (e.dataTransfer.files.length) zipInput.files = e.dataTransfer.files; });
+
+    async function api(path, opts = {}) {
+      const r = await fetch(API + path, { headers: { "Content-Type": "application/json", ...opts.headers }, ...opts });
+      const text = await r.text();
+      let data; try { data = JSON.parse(text); } catch { data = text; }
+      if (!r.ok) throw new Error(typeof data === "object" ? (data.detail || JSON.stringify(data)) : data);
+      return data;
+    }
+
+    async function checkHealth() {
+      try {
+        const h = await api("/health");
+        document.getElementById("healthDot").classList.add("ok");
+        document.getElementById("healthText").textContent = `healthy · apps: ${h.apps} · instances: ${h.instances}`;
+      } catch { document.getElementById("healthText").textContent = "unreachable"; }
+    }
+
+    async function uploadZip() {
+      const el = document.getElementById("uploadResult");
+      const file = zipInput.files[0];
+      if (!file) { el.textContent = "Choose a .zip file"; return; }
+      el.textContent = "Uploading…";
+      try {
+        const form = new FormData(); form.append("file", file);
+        const r = await fetch(API + "/apps/upload", { method: "POST", body: form });
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.detail || JSON.stringify(data));
+        el.textContent = JSON.stringify(data, null, 2);
+        await refreshApps(); checkHealth();
+      } catch (e) { el.textContent = "Error: " + e.message; }
+    }
+
+    async function refreshApps() {
+      appsCache = await api("/apps");
+      document.getElementById("appsTable").innerHTML = appsCache.length
+        ? `<table><thead><tr><th>Name</th><th>Version</th><th>Units</th></tr></thead><tbody>${appsCache.map(a =>
+          `<tr><td>${a.name}</td><td>${a.version}</td><td>${(a.units||[]).map(u=>`<span class="tag">${u}</span>`).join("")}</td></tr>`).join("")}</tbody></table>`
+        : "No apps yet — upload a zip";
+      document.getElementById("spawnApp").innerHTML = appsCache.map(a =>
+        `<option value="${a.name}" data-version="${a.version}">${a.name}:${a.version}</option>`).join("");
+    }
+
+    async function spawnInstance() {
+      const el = document.getElementById("spawnResult");
+      const opt = document.getElementById("spawnApp").selectedOptions[0];
+      if (!opt) { el.textContent = "Register an app first"; return; }
+      const label = document.getElementById("spawnLabel").value.trim();
+      try {
+        const data = await api(`/apps/${opt.value}/${opt.dataset.version}/instances`, { method: "POST", body: JSON.stringify({ label }) });
+        el.textContent = JSON.stringify(data, null, 2);
+        await refreshInstances(); checkHealth();
+      } catch (e) { el.textContent = "Error: " + e.message; }
+    }
+
+    async function refreshInstances() {
+      instancesCache = await api("/instances");
+      document.getElementById("instancesTable").innerHTML = instancesCache.length
+        ? `<table><thead><tr><th>ID</th><th>App</th><th>Status</th><th></th></tr></thead><tbody>${instancesCache.map(i =>
+          `<tr><td><code>${i.id}</code></td><td>${i.app}</td><td>${i.status}</td><td><button class="danger" onclick="stopInstance('${i.id}')">Stop</button></td></tr>`).join("")}</tbody></table>`
+        : "No instances — spawn one";
+      document.getElementById("gatewayInstance").innerHTML = instancesCache.map(i =>
+        `<option value="${i.id}">${i.id} (${i.app})</option>`).join("");
+      refreshGatewayRoutes();
+    }
+
+    async function stopInstance(id) {
+      if (!confirm("Stop " + id + "?")) return;
+      await fetch(API + "/instances/" + id, { method: "DELETE" });
+      await refreshInstances(); checkHealth();
+    }
+
+    async function refreshGatewayRoutes() {
+      const inst = document.getElementById("gatewayInstance").value;
+      const sel = document.getElementById("gatewayRoute");
+      if (!inst) return;
+      const routes = await api("/instances/" + inst + "/routes");
+      sel.innerHTML = routes.map(r => `<option value="${r.path}">${r.method} ${r.path}</option>`).join("");
+      document.getElementById("gatewayPayload").value = (sel.value||"").includes("run")
+        ? '{"raw": "{\\"id\\": \\"1\\", \\"name\\": \\"alice\\"}"}' : '{"text": "hello"}';
+    }
+
+    async function callGateway() {
+      const el = document.getElementById("gatewayResult");
+      const inst = document.getElementById("gatewayInstance").value;
+      const path = document.getElementById("gatewayRoute").value.replace(/^\//,"");
+      try {
+        const payload = JSON.parse(document.getElementById("gatewayPayload").value);
+        const r = await fetch(API + "/instances/" + inst + "/" + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.detail || JSON.stringify(data));
+        el.textContent = JSON.stringify(data, null, 2);
+      } catch (e) { el.textContent = "Error: " + e.message; }
+    }
+
+    checkHealth(); refreshApps();
+  </script>
+</body>
+</html>

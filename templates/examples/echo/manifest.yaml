@@ -1,0 +1,24 @@
+apiVersion: agentos/v1
+kind: Agent
+metadata:
+  name: echo
+  version: "1.0.0"
+  description: "Echoes input back — reference agent"
+spec:
+  capabilities:
+    - name: echo
+      description: "Return the input payload unchanged"
+      input_schema:
+        type: object
+        properties:
+          message: { type: string }
+        required: [message]
+      output_schema:
+        type: object
+        properties:
+          message: { type: string }
+  resources:
+    cpu: "0.25"
+    memory: "128Mi"
+  secrets: []
+  image: "agentos-echo:1.0.0"

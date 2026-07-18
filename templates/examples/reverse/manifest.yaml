@@ -1,0 +1,24 @@
+apiVersion: agentos/v1
+kind: Agent
+metadata:
+  name: reverse
+  version: "1.0.0"
+  description: "Reverses input text — example custom agent"
+spec:
+  capabilities:
+    - name: reverse
+      description: "Reverse a string"
+      input_schema:
+        type: object
+        properties:
+          text: { type: string }
+        required: [text]
+      output_schema:
+        type: object
+        properties:
+          text: { type: string }
+  resources:
+    cpu: "0.25"
+    memory: "128Mi"
+  secrets: []
+  image: "agentos-reverse:1.0.0"

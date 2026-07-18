@@ -1,0 +1,3 @@
+[console_scripts]
+agentos = agentos.cli.main:cli
+agentos-agent = agentos.agent_runtime.runner:main

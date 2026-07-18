@@ -1,0 +1,9 @@
+name: echo-upper-pipeline
+entry_step: uppercase
+steps:
+  - id: uppercase
+    agent: upper
+    capability: uppercase
+  - id: echo
+    agent: echo
+    capability: echo

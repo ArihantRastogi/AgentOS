@@ -1,0 +1,17 @@
+services:
+
+  control-plane:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.control
+    ports:
+      - "8090:8090"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8090/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+networks:
+  default:
+    name: agentos

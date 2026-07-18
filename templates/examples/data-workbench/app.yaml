@@ -1,0 +1,112 @@
+apiVersion: agentos/v1
+kind: App
+metadata:
+  name: data-workbench
+  version: "1.0.0"
+  description: Data validation and enrichment — no LLM
+spec:
+  orchestrators:
+    - name: coordinator
+      module: orchestrator.handlers
+      scaling:
+        min: 1
+        max: 2
+        initial: 1
+        strategy: static
+      loadBalancing:
+        strategy: least_loaded
+      invokes: [validator, enricher, parse_json, format_csv]
+      capabilities:
+        - name: run
+          input_schema:
+            type: object
+            properties:
+              raw:
+                type: string
+            required: [raw]
+
+  services:
+    - name: validator
+      module: services.validator.handlers
+      scaling:
+        min: 1
+        max: 3
+        initial: 1
+        strategy: threshold
+      loadBalancing:
+        strategy: round_robin
+      invokes: [parse_json]
+      capabilities:
+        - name: validate
+          input_schema:
+            type: object
+            properties:
+              data:
+                type: object
+
+    - name: enricher
+      module: services.enricher.handlers
+      scaling:
+        min: 1
+        max: 2
+        initial: 1
+        strategy: static
+      loadBalancing:
+        strategy: weighted
+        weights:
+          "": 1
+      invokes: [format_csv]
+      capabilities:
+        - name: enrich
+          input_schema:
+            type: object
+            properties:
+              data:
+                type: object
+
+  tools:
+    - name: parse_json
+      module: tools.parse_json.handlers
+      scaling:
+        min: 1
+        max: 4
+        initial: 1
+        strategy: request_rate
+      loadBalancing:
+        strategy: round_robin
+      capabilities:
+        - name: parse
+          input_schema:
+            type: object
+            properties:
+              raw:
+                type: string
+
+    - name: format_csv
+      module: tools.format_csv.handlers
+      scaling:
+        min: 1
+        max: 4
+        initial: 1
+        strategy: idle_scale_down
+      loadBalancing:
+        strategy: random
+      capabilities:
+        - name: to_csv
+          input_schema:
+            type: object
+            properties:
+              rows:
+                type: array
+
+  gateway:
+    routes:
+      - path: /v1/run
+        method: POST
+        orchestrator: coordinator
+        capability: run
+
+  resources:
+    orchestrator: { cpu: "0.25", memory: "128Mi" }
+    service: { cpu: "0.25", memory: "128Mi" }
+    tool: { cpu: "0.1", memory: "64Mi" }

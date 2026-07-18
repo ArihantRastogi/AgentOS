@@ -1,0 +1,109 @@
+apiVersion: agentos/v1
+kind: App
+metadata:
+  name: text-pipeline
+  version: "1.0.0"
+  description: Text processing pipeline — no LLM
+spec:
+  orchestrators:
+    - name: main
+      module: orchestrator.handlers
+      scaling:
+        min: 1
+        max: 2
+        initial: 1
+        strategy: static
+      loadBalancing:
+        strategy: round_robin
+      invokes: [transformer, aggregator, uppercase, reverse]
+      capabilities:
+        - name: process
+          input_schema:
+            type: object
+            properties:
+              text:
+                type: string
+            required: [text]
+
+  services:
+    - name: transformer
+      module: services.transformer.handlers
+      scaling:
+        min: 1
+        max: 3
+        initial: 1
+        strategy: threshold
+      loadBalancing:
+        strategy: least_loaded
+      invokes: [uppercase, reverse]
+      capabilities:
+        - name: transform
+          input_schema:
+            type: object
+            properties:
+              text:
+                type: string
+
+    - name: aggregator
+      module: services.aggregator.handlers
+      scaling:
+        min: 1
+        max: 2
+        initial: 1
+        strategy: static
+      loadBalancing:
+        strategy: round_robin
+      capabilities:
+        - name: combine
+          input_schema:
+            type: object
+            properties:
+              parts:
+                type: array
+
+  tools:
+    - name: uppercase
+      module: tools.uppercase.handlers
+      scaling:
+        min: 1
+        max: 5
+        initial: 1
+        strategy: idle_scale_down
+      loadBalancing:
+        strategy: round_robin
+      capabilities:
+        - name: apply
+          input_schema:
+            type: object
+            properties:
+              text:
+                type: string
+
+    - name: reverse
+      module: tools.reverse.handlers
+      scaling:
+        min: 1
+        max: 5
+        initial: 1
+        strategy: static
+      loadBalancing:
+        strategy: random
+      capabilities:
+        - name: apply
+          input_schema:
+            type: object
+            properties:
+              text:
+                type: string
+
+  gateway:
+    routes:
+      - path: /v1/process
+        method: POST
+        orchestrator: main
+        capability: process
+
+  resources:
+    orchestrator: { cpu: "0.25", memory: "128Mi" }
+    service: { cpu: "0.25", memory: "128Mi" }
+    tool: { cpu: "0.1", memory: "64Mi" }
